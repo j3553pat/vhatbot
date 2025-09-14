@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mistral-7B Chatbot — Powered by Hugging Face</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 900px;
+      margin: 30px auto;
+      padding: 20px;
+      background-color: #f9f9f9;
+    }
+    h1 {
+      color: #2c3e50;
+      text-align: center;
+    }
+    #chat {
+      height: 500px;
+      overflow-y: scroll;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 15px;
+      margin-bottom: 20px;
+      background-color: white;
+    }
+    .message {
+      margin: 10px 0;
+      padding: 12px;
+      border-radius: 18px;
+      max-width: 70%;
+      word-wrap: break-word;
+    }
+    .user {
+      background-color: #e3f2fd;
+      margin-left: auto;
+      border-bottom-right-radius: 0;
+    }
+    .bot {
+      background-color: #f0f0f0;
+      margin-right: auto;
+      border-bottom-left-radius: 0;
+    }
+    .loading {
+      color: #7f8c8d;
+      font-style: italic;
+    }
+    input {
+      width: 80%;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 20px;
+      font-size: 16px;
+    }
+    button {
+      padding: 12px 20px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 16px;
+      margin-left: 10px;
+    }
+    button:hover {
+      background-color: #2980b9;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #7f8c8d;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🤖 Mistral-7B Chatbot</h1>
+  <p style="text-align:center; color:#555;">Powered by Hugging Face Inference API — Runs in your browser!</p>
+
+  <div id="chat"></div>
+
+  <div style="display:flex; margin-top:20px;">
+    <input type="text" id="user-input" placeholder="Ask me anything..." />
+    <button onclick="sendMessage()">Send</button>
+  </div>
+
+  <script>
+    const API_URL = "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2";
+    const API_TOKEN = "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";
+
+    async function sendMessage() {
+      const input = document.getElementById("user-input");
+      const chat = document.getElementById("chat");
+
+      if (!input.value.trim()) return;
+
+      // Display user message
+      const userDiv = document.createElement("div");
+      userDiv.className = "message user";
+      userDiv.textContent = input.value;
+      chat.appendChild(userDiv);
+
+      // Clear input
+      input.value = "";
+
+      // Show loading indicator
+      const loadingDiv = document.createElement("div");
+      loadingDiv.className = "message bot loading";
+      loadingDiv.textContent = "Mistral is thinking...";
+      chat.appendChild(loadingDiv);
+
+      // Scroll to bottom
+      chat.scrollTop = chat.scrollHeight;
+
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            inputs: `<s>[INST] ${input.value} [/INST]`,
+            parameters: {
+              max_new_tokens: 512,
+              temperature: 0.7,
+              top_p: 0.9,
+              do_sample: true
+            }
+          })
+        });
+
+        const data = await response.json();
+
+        // Remove loading
+        chat.removeChild(loadingDiv);
+
+        // Extract bot reply
+        let reply = "";
+        if (Array.isArray(data) && data.length > 0 && data[0].generated_text) {
+          // Mistral returns full prompt + response → extract only the assistant part
+          const fullText = data[0].generated_text;
+          const startIndex = fullText.lastIndexOf("[/INST]") + 7;
+          reply = fullText.substring(startIndex).trim();
+        } else {
+          reply = "Sorry, I couldn't generate a response.";
+        }
+
+        // Display bot reply
+        const botDiv = document.createElement("div");
+        botDiv.className = "message bot";
+        botDiv.textContent = reply;
+        chat.appendChild(botDiv);
+
+        // Scroll to bottom
+        chat.scrollTop = chat.scrollHeight;
+
+      } catch (error) {
+        console.error("Error:", error);
+        chat.removeChild(loadingDiv);
+
+        const errorDiv = document.createElement("div");
+        errorDiv.className = "message bot";
+        errorDiv.textContent = "❌ Error: " + error.message + ". Check your API token or try again later.";
+        chat.appendChild(errorDiv);
+      }
+    }
+
+    // Allow Enter key to send
+    document.getElementById("user-input").addEventListener("keypress", function(e) {
+      if (e.key === "Enter") {
+        sendMessage();
+      }
+    });
+  </script>
+
+  <div class="footer">
+    Built with Mistral-7B-Instruct via Hugging Face • Deployed on GitHub Pages • No server needed!
+  </div>
+
+</body>
+</html>
